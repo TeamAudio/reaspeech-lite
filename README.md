@@ -163,7 +163,7 @@ You will need to install a few dependencies:
 
 The macOS plugin supports Apple Silicon (arm64) Macs running macOS 13.4 or
 newer, matching the prebuilt ONNX Runtime dependency embedded in ReaSpeech.
-Intel Macs are no longer supported. Run your DAW natively on Apple Silicon.
+Intel Macs are no longer supported.
 
 With these dependencies installed, first build the TypeScript code:
 
