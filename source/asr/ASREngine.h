@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cstdlib>
 #include <functional>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -17,19 +17,8 @@ class ASREngine
 {
 public:
     explicit ASREngine (const std::string& modelsDir)
+        : modelsPath (modelsDir)
     {
-        std::call_once (cacheInitialized, [&modelsDir]
-        {
-            if (juce::SystemStats::getEnvironmentVariable ("MODELS_PATH", {}).isEmpty())
-            {
-                juce::File (modelsDir).createDirectory();
-#ifdef _WIN32
-                _putenv_s ("MODELS_PATH", modelsDir.c_str());
-#else
-                setenv ("MODELS_PATH", modelsDir.c_str(), 1);
-#endif
-            }
-        });
     }
 
     bool transcribe (
@@ -49,6 +38,7 @@ public:
         juce::var jobOptions (properties);
 
         properties->setProperty ("model", options.modelName);
+        properties->setProperty ("modelsPath", modelsPath);
         if (options.language.isNotEmpty() && options.language != "auto")
             properties->setProperty ("language", options.language);
         properties->setProperty ("translate", options.translate);
@@ -136,8 +126,8 @@ private:
     }
 
     inline static std::mutex pollMutex;
-    inline static std::once_flag cacheInitialized;
 
+    const juce::String modelsPath;
     std::atomic<int> progress { 0 };
     juce::String errorMessage;
 };

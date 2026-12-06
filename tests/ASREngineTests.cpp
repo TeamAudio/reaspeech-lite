@@ -9,6 +9,7 @@ std::deque<std::string> events;
 std::string returnedEvent;
 const float* expectedSamples = nullptr;
 juce::String expectedLanguage = "auto";
+juce::String expectedModelsPath;
 bool cancelled = false;
 bool startFails = false;
 bool automaticLanguage = false;
@@ -22,6 +23,7 @@ extern "C" bool reaspeech_start_from_memory (const float* samples, size_t sample
              "Audio vector must reach the memory API directly as 16 kHz mono PCM");
     require (samples[0] == 0.25f && samples[1599] == -0.375f, "PCM samples must remain unchanged");
     const auto options = juce::JSON::parse (juce::String::fromUTF8 (optionsJson));
+    require (options["modelsPath"].toString() == expectedModelsPath, "Models directory must reach the C API");
     require (options["model"].toString() == "small" && !static_cast<bool> (options["translate"])
              && static_cast<bool> (options["vad"]) && static_cast<bool> (options["words"]),
              "Options must reach the C API");
@@ -47,7 +49,9 @@ int main()
 {
     try
     {
-        ASREngine engine (juce::File::getSpecialLocation (juce::File::tempDirectory).getFullPathName().toStdString());
+        expectedModelsPath = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                 .getChildFile ("ReaSpeech models").getFullPathName();
+        ASREngine engine (expectedModelsPath.toStdString());
         ASROptions options { "small", "auto", false, true };
         std::vector<float> audio (1600, 0.25f);
         audio.back() = -0.375f;
