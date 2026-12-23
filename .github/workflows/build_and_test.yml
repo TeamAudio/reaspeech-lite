@@ -110,8 +110,13 @@ jobs:
           # Compile without probing a GPU. CUDA 12 targets compute 5.0+ (GTX 9xx+);
           # CUDA 13 targets compute 7.5+ (GTX 16xx / RTX 20xx+).
           echo "CUDA_COMPUTE_CAP=${{ matrix.compute-cap }}" >> "$GITHUB_ENV"
-          # Preserve PTX in the native kernel archive for newer GPU generations.
-          echo "NVCC_APPEND_FLAGS=-gencode=arch=compute_${{ matrix.compute-cap }},code=compute_${{ matrix.compute-cap }}" >> "$GITHUB_ENV"
+          if (( ${{ matrix.compute-cap }} >= 70 )); then
+            # Preserve PTX in the native kernel archive for newer GPU generations.
+            # Skip when compute-cap < 70: NVCC_APPEND_FLAGS applies to every nvcc
+            # invocation, overriding candle-kernels' sm_70 override on moe_wmma*.cu
+            # where nvcuda::wmma requires compute >= 7.0 (core kernels still emit PTX via --ptx).
+            echo "NVCC_APPEND_FLAGS=-gencode=arch=compute_${{ matrix.compute-cap }},code=compute_${{ matrix.compute-cap }}" >> "$GITHUB_ENV"
+          fi
 
       - name: Configure Linux CUDA host compiler
         if: env.SHOULD_SKIP != 'true' && runner.os == 'Linux' && matrix.cuda
