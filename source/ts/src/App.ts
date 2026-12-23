@@ -231,6 +231,10 @@ export default class App {
   }
 
   handleAudioSourceRemoved(event: { persistentID: string }) {
+    if (this.activeStream?.source.persistentID === event.persistentID) {
+      this.activeStream = undefined;
+    }
+    this.transcriptGrid?.removeRowsBySourceID?.(event.persistentID);
     return this.updateAudioSources();
   }
 
@@ -323,7 +327,17 @@ export default class App {
             return processNextAudioSource();
           }
 
-          return this.native.setAudioSourceTranscript(audioSource.persistentID, result).then(() => {
+          return this.native.setAudioSourceTranscript(audioSource.persistentID, result).then((setResult) => {
+            if (!this.processing) {
+              return Promise.resolve();
+            }
+            if (setResult?.error) {
+              console.warn('Error saving transcript for audio source:', audioSource.persistentID, setResult.error);
+              this.transcriptGrid?.removeRowsBySourceID?.(audioSource.persistentID);
+            } else {
+              this.applyTranscript(audioSource, result);
+              this.audioSourceGrid?.setRowSelected?.(audioSource.persistentID, false);
+            }
             return processNextAudioSource();
           });
         });
@@ -549,18 +563,23 @@ export default class App {
 
   mergeTranscript(audioSource: AudioSource) {
     return this.native.getAudioSourceTranscript(audioSource.persistentID).then((transcript) => {
-      if (transcript.error) {
-        console.warn('Error loading transcript for audio source:', audioSource.persistentID, transcript.error);
-        return;
-      }
-
-      this.transcriptGrid.removeRowsBySourceID(audioSource.persistentID);
-
-      if (transcript.segments) {
-        this.showTranscript();
-        this.transcriptGrid.addSegments(transcript.segments, audioSource);
-      }
+      this.applyTranscript(audioSource, transcript);
     });
+  }
+
+  private applyTranscript(audioSource: AudioSource, transcript: any) {
+    if (transcript?.error) {
+      console.warn('Error loading transcript for audio source:', audioSource.persistentID, transcript.error);
+      this.transcriptGrid?.removeRowsBySourceID?.(audioSource.persistentID);
+      return;
+    }
+
+    this.transcriptGrid?.removeRowsBySourceID?.(audioSource.persistentID);
+
+    if (transcript?.segments) {
+      this.showTranscript();
+      this.transcriptGrid?.addSegments(transcript.segments, audioSource);
+    }
   }
 
   clearTranscript() {
