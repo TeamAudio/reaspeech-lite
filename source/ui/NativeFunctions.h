@@ -446,14 +446,14 @@ public:
                         juce::DynamicObject::Ptr obj = new juce::DynamicObject();
                         juce::Array<juce::var> segments;
                         for (const auto& segment : result.segments)
-                            segments.add (segment.toDynamicObject(false).get());
+                            segments.add (segment.toDynamicObject().get());
                         obj->setProperty ("segments", segments);
                         complete (juce::var (obj.get()));
                     }
                 },
                 [this] (const ASRSegment& segment) {
                     std::lock_guard<std::mutex> lock (streamMutex);
-                    pendingSegments.add (segment.toDynamicObject(false).get());
+                    pendingSegments.add (segment.toDynamicObject().get());
                 }
             );
             threadPool.addJob (job, true);

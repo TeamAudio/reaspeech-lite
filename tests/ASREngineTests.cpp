@@ -25,7 +25,7 @@ extern "C" bool reaspeech_start_from_memory (const float* samples, size_t sample
     const auto options = juce::JSON::parse (juce::String::fromUTF8 (optionsJson));
     require (options["modelsPath"].toString() == expectedModelsPath, "Models directory must reach the C API");
     require (options["model"].toString() == "small" && !static_cast<bool> (options["translate"])
-             && static_cast<bool> (options["vad"]) && static_cast<bool> (options["words"]),
+             && static_cast<bool> (options["vad"]) && !static_cast<bool> (options["words"]),
              "Options must reach the C API");
     automaticLanguage = !options.hasProperty ("language");
     require (expectedLanguage == "auto" ? automaticLanguage : options["language"].toString() == expectedLanguage,
@@ -58,21 +58,22 @@ int main()
         expectedSamples = audio.data();
         std::vector<ASRSegment> segments;
         events = { R"({"type":"started"})", R"({"type":"progress","completed":1,"total":2})",
-                   R"({"type":"segment","segment":{"startMs":1250,"endMs":2500,"text":" Hello world ","words":[{"word":"Hello","start":1.25,"end":1.75,"probability":0.8},{"word":"world","start":1.75,"end":2.5,"probability":0.9}]}})",
+                   R"({"type":"segment","segment":{"startMs":1250,"endMs":2500,"text":" Hello world ","probability":0.85}})",
                    R"({"type":"completed"})" };
         int streamed = 0;
         require (engine.transcribe (audio, options, segments, [] { return false; }, {},
             [&] (const ASRSegment& segment) {
                 require (!events.empty() && segments.empty(), "Segments must stream before completion");
-                require (segment.text == "Hello world" && segment.start == 1.25f,
-                         "Streamed segments must use converted text and timestamps");
+                require (segment.text == "Hello world" && segment.start == 1.25f && segment.probability == 0.85f,
+                         "Streamed segments must use converted text, timestamps, and probability");
                 ++streamed;
             }), "Successful job must return true");
         require (streamed == 1, "Each segment must stream once");
         require (automaticLanguage, "Auto language must be omitted");
         require (segments.size() == 1 && segments[0].text == "Hello world" && segments[0].start == 1.25f
-                 && segments[0].end == 2.5f && segments[0].words.size() == 2 && segments[0].words[0].probability == 0.8f
-                 && engine.getProgress() == 100, "Segment and word conversion");
+                 && segments[0].end == 2.5f && segments[0].probability == 0.85f
+                 && static_cast<float> (segments[0].toDynamicObject()->getProperty ("score")) == 0.85f
+                 && engine.getProgress() == 100, "Segment text, timestamps, and probability conversion");
         segments.clear();
         options.language = "fr";
         expectedLanguage = "fr";

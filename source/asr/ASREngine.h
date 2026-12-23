@@ -43,7 +43,7 @@ public:
             properties->setProperty ("language", options.language);
         properties->setProperty ("translate", options.translate);
         properties->setProperty ("vad", options.vad);
-        properties->setProperty ("words", true);
+        properties->setProperty ("words", false);
 
         const auto optionsJson = juce::JSON::toString (jobOptions).toStdString();
 
@@ -95,11 +95,7 @@ public:
                 segment.text = data["text"].toString().trim();
                 segment.start = static_cast<float> (static_cast<double> (data["startMs"]) / 1000.0);
                 segment.end = static_cast<float> (static_cast<double> (data["endMs"]) / 1000.0);
-                const auto wordsValue = data["words"];
-                if (const auto* words = wordsValue.getArray())
-                    for (const auto& word : *words)
-                        segment.words.add ({ word["word"].toString().trim(), static_cast<float> (word["start"]),
-                                             static_cast<float> (word["end"]), static_cast<float> (word["probability"]) });
+                segment.probability = static_cast<float> (data["probability"]);
                 result.push_back (std::move (segment));
                 if (onSegment) onSegment (result.back());
             }
