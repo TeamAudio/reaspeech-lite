@@ -315,7 +315,7 @@ jobs:
       - name: Generate Installer
         if: env.SHOULD_SKIP != 'true' && runner.os == 'Windows'
         run: |
-          curl -fsSL -o packaging/vc_redist.x64.exe https://aka.ms/vs/17/release/vc_redist.x64.exe
+          curl -fsSL -o packaging/vc_redist.x64.exe https://aka.ms/vc14/vc_redist.x64.exe
           iscc "packaging\installer.iss"
           mv "packaging/Output/${{ env.ARTIFACT_NAME }}.exe" "${{ env.ARTIFACTS_PATH }}/"
 
