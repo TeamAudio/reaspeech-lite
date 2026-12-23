@@ -46,12 +46,14 @@ jobs:
             os: ubuntu-24.04
             cuda: true
             cuda-version: '12.9.1'
+            compute-cap: '50'
             release-only: true
             extra-flags: -G Ninja -DREASPEECH_FEATURES=cuda
           - name: LinuxCUDA13
             os: ubuntu-24.04
             cuda: true
             cuda-version: '13.1.0'
+            compute-cap: '75'
             release-only: true
             extra-flags: -G Ninja -DREASPEECH_FEATURES=cuda
           - name: macOS
@@ -65,12 +67,14 @@ jobs:
             os: windows-2022
             cuda: true
             cuda-version: '12.9.1'
+            compute-cap: '50'
             release-only: true
             extra-flags: -DREASPEECH_FEATURES=cuda
           - name: WindowsCUDA13
             os: windows-2022
             cuda: true
             cuda-version: '13.1.0'
+            compute-cap: '75'
             release-only: true
             extra-flags: -DREASPEECH_FEATURES=cuda
 
@@ -103,10 +107,11 @@ jobs:
       - name: Configure CUDA compilation
         if: env.SHOULD_SKIP != 'true' && matrix.cuda
         run: |
-          # Compile without probing a GPU. Both toolkits support compute 7.5.
-          echo "CUDA_COMPUTE_CAP=75" >> "$GITHUB_ENV"
+          # Compile without probing a GPU. CUDA 12 targets compute 5.0+ (GTX 9xx+);
+          # CUDA 13 targets compute 7.5+ (GTX 16xx / RTX 20xx+).
+          echo "CUDA_COMPUTE_CAP=${{ matrix.compute-cap }}" >> "$GITHUB_ENV"
           # Preserve PTX in the native kernel archive for newer GPU generations.
-          echo "NVCC_APPEND_FLAGS=-gencode=arch=compute_75,code=compute_75" >> "$GITHUB_ENV"
+          echo "NVCC_APPEND_FLAGS=-gencode=arch=compute_${{ matrix.compute-cap }},code=compute_${{ matrix.compute-cap }}" >> "$GITHUB_ENV"
 
       - name: Configure Linux CUDA host compiler
         if: env.SHOULD_SKIP != 'true' && runner.os == 'Linux' && matrix.cuda
@@ -281,10 +286,17 @@ jobs:
         if: env.SHOULD_SKIP != 'true' && runner.os == 'macOS'
         timeout-minutes: 5
         run: |
-          pkgbuild --identifier "${{ env.BUNDLE_ID }}.vst3.pkg" --version $VERSION --component "${{ env.VST3_PATH }}" --install-location "/Library/Audio/Plug-Ins/VST3" "packaging/${{ env.ARTIFACT_NAME }}.pkg"
+          pkgbuild --identifier "${{ env.BUNDLE_ID }}.vst3.pkg" --version "$VERSION" --component "${{ env.VST3_PATH }}" --install-location "/Library/Audio/Plug-Ins/VST3" "packaging/${{ env.ARTIFACT_NAME }}-vst3.pkg"
 
-          # cd packaging
-          # envsubst < distribution.xml.template > distribution.xml
+          cd packaging
+          sed -e "s|\${PRODUCT_NAME}|${PRODUCT_NAME}|g" \
+              -e "s|\${BUNDLE_ID}|${BUNDLE_ID}|g" \
+              -e "s|\${VERSION}|${VERSION}|g" \
+              -e "s|\${ARTIFACT_NAME}|${ARTIFACT_NAME}|g" \
+              distribution.xml.template > distribution.xml
+          productbuild --distribution distribution.xml --package-path . "${{ env.ARTIFACT_NAME }}.pkg"
+          rm -f "${{ env.ARTIFACT_NAME }}-vst3.pkg" distribution.xml
+
           # productbuild --resources ./resources --distribution distribution.xml --sign "${{ secrets.DEVELOPER_ID_INSTALLER }}" --timestamp "${{ env.ARTIFACT_NAME }}.pkg"
 
           # xcrun notarytool submit "${{ env.ARTIFACT_NAME }}.pkg" --apple-id ${{ secrets.NOTARIZATION_USERNAME }} --password ${{ secrets.NOTARIZATION_PASSWORD }} --team-id ${{ secrets.TEAM_ID }} --wait
