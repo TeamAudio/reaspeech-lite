@@ -42,7 +42,7 @@ if(MSVC)
     # ONNX's static archive uses the release STL ABI, including in Debug builds.
     # Keep JUCE's DEBUG assertions, but avoid selecting the debug CRT/STL headers.
     add_compile_options(/U_DEBUG)
-    add_compile_definitions(_ITERATOR_DEBUG_LEVEL=0)
+    add_compile_definitions(_ITERATOR_DEBUG_LEVEL=0 $<$<CONFIG:Debug>:JUCE_FORCE_DEBUG=1>)
 endif()
 
 add_subdirectory(JUCE)
