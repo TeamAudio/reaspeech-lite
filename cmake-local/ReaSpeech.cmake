@@ -48,4 +48,9 @@ else()
 endif()
 set_target_properties(ReaSpeech PROPERTIES IMPORTED_LOCATION "${_library}"
     INTERFACE_INCLUDE_DIRECTORIES "${REASPEECH_ROOT}/include")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Prebuilt ONNX Runtime MLAS assembly objects omit .note.GNU-stack; force a
+    # non-executable stack so dlopen() succeeds on glibc 2.41+ systems.
+    target_link_options(ReaSpeech INTERFACE "-Wl,-z,noexecstack")
+endif()
 target_link_libraries(ReaSpeech INTERFACE ${REASPEECH_NATIVE_LIBRARIES})
