@@ -213,7 +213,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "13.4"
         run: |
           rustup target add aarch64-apple-darwin
-          cargo build --manifest-path reaspeech-lib/Cargo.toml --target-dir Builds/reaspeech-rust --release --locked --no-default-features --target aarch64-apple-darwin --features metal
+          cargo build --manifest-path reaspeech-lib/Cargo.toml --target-dir Builds/reaspeech-rust --release --locked --no-default-features --target aarch64-apple-darwin --features metal,vad
           lipo Builds/reaspeech-rust/aarch64-apple-darwin/release/libreaspeech.a -verify_arch arm64
 
       - name: Configure
@@ -307,6 +307,7 @@ jobs:
       - name: Generate Installer
         if: env.SHOULD_SKIP != 'true' && runner.os == 'Windows'
         run: |
+          curl -fsSL -o packaging/vc_redist.x64.exe https://aka.ms/vs/17/release/vc_redist.x64.exe
           iscc "packaging\installer.iss"
           mv "packaging/Output/${{ env.ARTIFACT_NAME }}.exe" "${{ env.ARTIFACTS_PATH }}/"
 

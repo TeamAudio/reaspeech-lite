@@ -21,6 +21,12 @@ int main()
         std::cerr << "Memory C API did not reject invalid sample rate: " << error << '\n';
         return 1;
     }
+    if (reaspeech_start_from_memory (samples, 2, 16000, 1, R"({"model":"small","vad":true,"startMs":-1})", error, sizeof (error))
+        || std::string (error).find ("audio range") == std::string::npos)
+    {
+        std::cerr << "Memory C API did not keep VAD enabled: " << error << '\n';
+        return 1;
+    }
     std::cout << "ReaSpeech static C API linked and validated input\n";
     return 0;
 }
