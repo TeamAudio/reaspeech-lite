@@ -46,7 +46,7 @@ jobs:
             os: ubuntu-24.04
             cuda: true
             cuda-version: '12.9.1'
-            compute-cap: '50'
+            compute-cap: '52'
             release-only: true
             extra-flags: -G Ninja -DREASPEECH_FEATURES=cuda
           - name: LinuxCUDA13
@@ -67,7 +67,7 @@ jobs:
             os: windows-2022
             cuda: true
             cuda-version: '12.9.1'
-            compute-cap: '50'
+            compute-cap: '52'
             release-only: true
             extra-flags: -DREASPEECH_FEATURES=cuda
           - name: WindowsCUDA13
@@ -107,7 +107,7 @@ jobs:
       - name: Configure CUDA compilation
         if: env.SHOULD_SKIP != 'true' && matrix.cuda
         run: |
-          # Compile without probing a GPU. CUDA 12 targets compute 5.0+ (GTX 9xx+);
+          # Compile without probing a GPU. CUDA 12 targets compute 5.2+ (GTX 9xx+);
           # CUDA 13 targets compute 7.5+ (GTX 16xx / RTX 20xx+).
           echo "CUDA_COMPUTE_CAP=${{ matrix.compute-cap }}" >> "$GITHUB_ENV"
           if (( ${{ matrix.compute-cap }} >= 70 )); then

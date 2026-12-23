@@ -55,7 +55,7 @@ For Windows users, it is highly recommended to use one of the CUDA builds
 (`WindowsCUDA12` or `WindowsCUDA13`) if possible, as GPU acceleration has a
 significant impact on processing speed:
 
-* **`WindowsCUDA12`**: Requires CUDA Toolkit 12.x and an NVIDIA GPU with compute capability 5.0 or newer (GTX 9xx / 10xx and newer).
+* **`WindowsCUDA12`**: Requires CUDA Toolkit 12.x and an NVIDIA GPU with compute capability 5.2 or newer (GTX 9xx / 10xx and newer).
 * **`WindowsCUDA13`**: Requires CUDA Toolkit 13.x and an NVIDIA GPU with compute capability 7.5 or newer (GTX 16xx / RTX 20xx and newer).
 
 * Get the CUDA Toolkit here: [CUDA Toolkit Downloads](https://developer.nvidia.com/cuda-downloads)
@@ -86,7 +86,7 @@ newer distribution; Ubuntu 22.04's glibc is too old for the bundled ONNX Runtime
 
 CUDA builds (`LinuxCUDA12` and `LinuxCUDA13`) are also available for Linux:
 
-* **`LinuxCUDA12`**: Requires CUDA Toolkit 12.x and an NVIDIA GPU with compute capability 5.0 or newer (GTX 9xx / 10xx and newer).
+* **`LinuxCUDA12`**: Requires CUDA Toolkit 12.x and an NVIDIA GPU with compute capability 5.2 or newer (GTX 9xx / 10xx and newer).
 * **`LinuxCUDA13`**: Requires CUDA Toolkit 13.x and an NVIDIA GPU with compute capability 7.5 or newer (GTX 16xx / RTX 20xx and newer).
 
 Depending on your Linux distribution, you may be able to download the CUDA
