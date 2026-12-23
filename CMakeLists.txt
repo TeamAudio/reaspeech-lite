@@ -41,7 +41,6 @@ project(${PROJECT_NAME} VERSION ${CURRENT_VERSION})
 if(MSVC)
     # ONNX's static archive uses the release STL ABI, including in Debug builds.
     # Keep JUCE's DEBUG assertions, but avoid selecting the debug CRT/STL headers.
-    add_compile_options(/U_DEBUG)
     add_compile_definitions(_ITERATOR_DEBUG_LEVEL=0 $<$<CONFIG:Debug>:JUCE_FORCE_DEBUG=1>)
 endif()
 
@@ -76,6 +75,23 @@ juce_add_plugin("${PROJECT_NAME}"
     NEEDS_WEB_BROWSER TRUE
     VST3_AUTO_MANIFEST FALSE
 )
+
+if(MSVC)
+    # Remove _DEBUG=1 injected by JUCE instead of passing /U_DEBUG (avoids cl D9025).
+    set(_juce_std_def_targets juce_core juce_interface_definitions "${PROJECT_NAME}")
+    foreach(_fmt IN LISTS FORMATS)
+        list(APPEND _juce_std_def_targets "juce_audio_plugin_client_${_fmt}")
+    endforeach()
+    foreach(_target IN LISTS _juce_std_def_targets)
+        if(TARGET "${_target}")
+            get_target_property(_defs "${_target}" INTERFACE_COMPILE_DEFINITIONS)
+            if(_defs)
+                string(REGEX REPLACE "[; ]_DEBUG=1" "" _defs "${_defs}")
+                set_target_properties("${_target}" PROPERTIES INTERFACE_COMPILE_DEFINITIONS "${_defs}")
+            endif()
+        endif()
+    endforeach()
+endif()
 
 add_library(SharedCode INTERFACE)
 include(SharedCodeDefaults)
