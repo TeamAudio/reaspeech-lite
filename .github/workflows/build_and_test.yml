@@ -57,7 +57,7 @@ jobs:
           - name: macOS
             os: macos-15
             pluginval-binary: pluginval.app/Contents/MacOS/pluginval
-            extra-flags: -G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64 -DREASPEECH_LIBRARY=Builds/reaspeech-rust/aarch64-apple-darwin/release/libreaspeech.a
+            extra-flags: -G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64 -DREASPEECH_FEATURES=metal
           - name: Windows
             os: windows-latest
             pluginval-binary: ./pluginval.exe
@@ -206,15 +206,6 @@ jobs:
       #     dev-id-app-password: ${{ secrets.DEV_ID_APP_PASSWORD }}
       #     dev-id-installer-cert: ${{ secrets.DEV_ID_INSTALLER_CERT }}
       #     dev-id-installer-password: ${{ secrets.DEV_ID_INSTALLER_PASSWORD }}
-
-      - name: Build Apple Silicon ReaSpeech C API (macOS)
-        if: env.SHOULD_SKIP != 'true' && runner.os == 'macOS'
-        env:
-          MACOSX_DEPLOYMENT_TARGET: "13.4"
-        run: |
-          rustup target add aarch64-apple-darwin
-          cargo build --manifest-path reaspeech-lib/Cargo.toml --target-dir Builds/reaspeech-rust --release --locked --no-default-features --target aarch64-apple-darwin --features metal,vad
-          lipo Builds/reaspeech-rust/aarch64-apple-darwin/release/libreaspeech.a -verify_arch arm64
 
       - name: Configure
         if: env.SHOULD_SKIP != 'true'
