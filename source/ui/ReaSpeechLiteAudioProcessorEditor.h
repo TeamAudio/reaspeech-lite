@@ -77,8 +77,10 @@ public:
     }
 
 private:
-    std::unique_ptr<NativeFunctions> nativeFunctions;
+    // Destroy audioSourceEventEmitter and nativeFunctions before webComponent:
+    // ~ThreadPool() aborts active jobs that invoke NativeFunctionsProvider callbacks.
     std::unique_ptr<juce::WebBrowserComponent> webComponent;
+    std::unique_ptr<NativeFunctions> nativeFunctions;
     std::unique_ptr<AudioSourceEventEmitter> audioSourceEventEmitter;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ReaSpeechLiteAudioProcessorEditor)

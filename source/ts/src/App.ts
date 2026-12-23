@@ -22,6 +22,8 @@ export default class App {
   private native: Native;
 
   processing: boolean = false;
+  private streamSequence = 0;
+  private activeStream?: { requestID: string; source: AudioSource; started: boolean };
   state: any;
 
   audioSourceGrid: AudioSourceGrid;
@@ -229,6 +231,10 @@ export default class App {
   }
 
   handleAudioSourceRemoved(event: { persistentID: string }) {
+    if (this.activeStream?.source.persistentID === event.persistentID) {
+      this.activeStream = undefined;
+    }
+    this.transcriptGrid?.removeRowsBySourceID?.(event.persistentID);
     return this.updateAudioSources();
   }
 
@@ -302,18 +308,36 @@ export default class App {
 
         const audioSource = audioSources.shift();
 
-        return this.native.transcribeAudioSource(audioSource.persistentID, asrOptions).then((result) => {
+        const stream = { requestID: String(++this.streamSequence), source: audioSource, started: false };
+        this.activeStream = stream;
+        return this.native.transcribeAudioSource(audioSource.persistentID, asrOptions, stream.requestID).then((result) => {
+          if (this.activeStream === stream) this.activeStream = undefined;
           if (!this.processing) {
             return Promise.resolve();
           }
 
           if (result.error) {
+            if (stream.started) return this.mergeTranscript(audioSource).then(() => {
+              this.showAlert('danger', '<b>Error:</b> ' + htmlEscape(result.error));
+              audioSources.length = 0;
+              return processNextAudioSource();
+            });
             this.showAlert('danger', '<b>Error:</b> ' + htmlEscape(result.error));
             audioSources.length = 0;
             return processNextAudioSource();
           }
 
-          return this.native.setAudioSourceTranscript(audioSource.persistentID, result).then(() => {
+          return this.native.setAudioSourceTranscript(audioSource.persistentID, result).then((setResult) => {
+            if (!this.processing) {
+              return Promise.resolve();
+            }
+            if (setResult?.error) {
+              console.warn('Error saving transcript for audio source:', audioSource.persistentID, setResult.error);
+              this.transcriptGrid?.removeRowsBySourceID?.(audioSource.persistentID);
+            } else {
+              this.applyTranscript(audioSource, result);
+              this.audioSourceGrid?.setRowSelected?.(audioSource.persistentID, false);
+            }
             return processNextAudioSource();
           });
         });
@@ -324,6 +348,7 @@ export default class App {
   }
 
   handleCancel(retriesLeft = 100) {
+    this.activeStream = undefined;
     this.setProcessing(false);
     this.hideCancel();
     this.hideSpinner();
@@ -402,7 +427,17 @@ export default class App {
       this.setProgress(0);
       return Promise.resolve();
     }
+    const stream = this.activeStream;
     return this.native.getTranscriptionStatus().then((status) => {
+      if (!this.processing || stream !== this.activeStream) return;
+      if (stream && status.requestID === stream.requestID && status.segments?.length) {
+        if (!stream.started) {
+          this.transcriptGrid.removeRowsBySourceID(stream.source.persistentID);
+          stream.started = true;
+        }
+        this.transcriptGrid.addSegments(status.segments, stream.source);
+        this.showTranscript();
+      }
       if (status.status !== '') {
         this.setProcessText(status.status + '...');
       }
@@ -528,18 +563,23 @@ export default class App {
 
   mergeTranscript(audioSource: AudioSource) {
     return this.native.getAudioSourceTranscript(audioSource.persistentID).then((transcript) => {
-      if (transcript.error) {
-        console.warn('Error loading transcript for audio source:', audioSource.persistentID, transcript.error);
-        return;
-      }
-
-      this.transcriptGrid.removeRowsBySourceID(audioSource.persistentID);
-
-      if (transcript.segments) {
-        this.showTranscript();
-        this.transcriptGrid.addSegments(transcript.segments, audioSource);
-      }
+      this.applyTranscript(audioSource, transcript);
     });
+  }
+
+  private applyTranscript(audioSource: AudioSource, transcript: any) {
+    if (transcript?.error) {
+      console.warn('Error loading transcript for audio source:', audioSource.persistentID, transcript.error);
+      this.transcriptGrid?.removeRowsBySourceID?.(audioSource.persistentID);
+      return;
+    }
+
+    this.transcriptGrid?.removeRowsBySourceID?.(audioSource.persistentID);
+
+    if (transcript?.segments) {
+      this.showTranscript();
+      this.transcriptGrid?.addSegments(transcript.segments, audioSource);
+    }
   }
 
   clearTranscript() {

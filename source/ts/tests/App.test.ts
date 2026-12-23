@@ -352,6 +352,44 @@ describe('App', () => {
       expect(app.audioSourceGrid.setRowSelected).not.toHaveBeenCalled();
     });
 
+    it('handles audio source removal mid-stream', async () => {
+      const app = new App();
+      const removedSource = makeAudioSource('audio2', 'Audio 2');
+      (app as any).activeStream = { requestID: '1', source: removedSource, started: true };
+      app.processing = true;
+
+      (app as any).audioSourceGrid = {
+        addRows: jest.fn(),
+        clear: jest.fn(),
+        setRowSelected: jest.fn(),
+        getSelectedRowIds: jest.fn().mockReturnValue(['audio1', 'audio2']),
+        setSelectedRowIds: jest.fn(),
+      };
+      (app as any).transcriptGrid = {
+        addSegments: jest.fn(),
+        removeRowsBySourceID: jest.fn(),
+      };
+
+      let resolveStatus: (value: any) => void;
+      mockNative.getTranscriptionStatus.mockReturnValue(new Promise(resolve => { resolveStatus = resolve; }));
+      const pendingStatus = app.updateTranscriptionStatus();
+
+      mockNative.getAudioSources.mockResolvedValue([makeAudioSource('audio1', 'Audio 1')]);
+      await app.handleAudioSourceRemoved({ persistentID: 'audio2' });
+
+      expect((app as any).activeStream).toBeUndefined();
+      expect(app.transcriptGrid.removeRowsBySourceID).toHaveBeenCalledWith('audio2');
+
+      resolveStatus({
+        status: 'Transcribing',
+        progress: 50,
+        requestID: '1',
+        segments: [{ text: 'stale', start: 0, end: 1, score: 0.9 }],
+      });
+      await pendingStatus;
+      expect(app.transcriptGrid.addSegments).not.toHaveBeenCalled();
+    });
+
     it('handles audio source update', async () => {
       const app = new App();
 
@@ -548,6 +586,88 @@ describe('App', () => {
 
       expect(mockNative.setAudioSourceTranscript).toHaveBeenCalledWith('audio1', { segments });
       expect(mockNative.setAudioSourceTranscript).toHaveBeenCalledWith('audio2', { segments });
+    });
+
+    it('reconciles final segments on setAudioSourceTranscript completion without audioSourceContentUpdated', async () => {
+      const app = new App();
+      const source = makeAudioSource('audio1', 'Audio 1');
+      (app as any).audioSourceGrid = {
+        getSelectedRowIds: jest.fn().mockReturnValue(['audio1']),
+        setRowSelected: jest.fn(),
+      };
+      (app as any).transcriptGrid = {
+        addSegments: jest.fn(),
+        removeRowsBySourceID: jest.fn(),
+      };
+      mockNative.getAudioSources.mockResolvedValue([source]);
+      const finalSegments = [
+        { text: 'First', start: 0, end: 1, score: 0.9 },
+        { text: 'Tail', start: 1, end: 2, score: 0.95 },
+      ];
+      mockNative.transcribeAudioSource.mockResolvedValue({ segments: finalSegments });
+
+      await app.handleProcess();
+
+      expect(app.transcriptGrid.removeRowsBySourceID).toHaveBeenCalledWith('audio1');
+      expect(app.transcriptGrid.addSegments).toHaveBeenCalledWith(finalSegments, source);
+      expect(app.audioSourceGrid.setRowSelected).toHaveBeenCalledWith('audio1', false);
+    });
+
+    it('clears provisional rows when setAudioSourceTranscript or mergeTranscript returns an error', async () => {
+      const app = new App();
+      const source = makeAudioSource('audio1', 'Audio 1');
+      (app as any).audioSourceGrid = {
+        getSelectedRowIds: jest.fn().mockReturnValue(['audio1']),
+        setRowSelected: jest.fn(),
+      };
+      (app as any).transcriptGrid = {
+        addSegments: jest.fn(),
+        removeRowsBySourceID: jest.fn(),
+      };
+      mockNative.getAudioSources.mockResolvedValue([source]);
+      mockNative.transcribeAudioSource.mockResolvedValue({
+        segments: [{ text: 'orphan', start: 0, end: 1, score: 0.9 }],
+      });
+      mockNative.setAudioSourceTranscript.mockResolvedValue({ error: 'Audio source not found' });
+
+      await app.handleProcess();
+
+      expect(app.transcriptGrid.removeRowsBySourceID).toHaveBeenCalledWith('audio1');
+      expect(app.transcriptGrid.addSegments).not.toHaveBeenCalled();
+
+      (app.transcriptGrid.removeRowsBySourceID as jest.Mock).mockClear();
+      mockNative.getAudioSourceTranscript.mockResolvedValue({ error: 'Audio source not found' });
+
+      await app.mergeTranscript(source);
+
+      expect(app.transcriptGrid.removeRowsBySourceID).toHaveBeenCalledWith('audio1');
+      expect(app.transcriptGrid.addSegments).not.toHaveBeenCalled();
+    });
+
+    it('shows streamed batches before completion and ignores stale status replies', async () => {
+      const app = new App();
+      const source = makeAudioSource('audio1', 'Audio 1');
+      const stream = { requestID: '1', source, started: false };
+      (app as any).activeStream = stream;
+      app.processing = true;
+      app.transcriptGrid = {
+        addSegments: jest.fn(), removeRowsBySourceID: jest.fn(),
+      } as any;
+      const segments = [{ text: 'Hello', start: 0, end: 1, score: 0.9 }];
+      mockNative.getTranscriptionStatus.mockResolvedValue({
+        status: 'Transcribing', progress: 20, requestID: '1', segments,
+      });
+      await app.updateTranscriptionStatus();
+      await app.updateTranscriptionStatus();
+      expect(app.transcriptGrid.removeRowsBySourceID).toHaveBeenCalledTimes(1);
+      expect(app.transcriptGrid.addSegments).toHaveBeenCalledWith(segments, source);
+      let resolveStatus: (value: any) => void;
+      mockNative.getTranscriptionStatus.mockReturnValue(new Promise(resolve => { resolveStatus = resolve; }));
+      const pending = app.updateTranscriptionStatus();
+      (app as any).activeStream = undefined;
+      resolveStatus({ status: 'Transcribing', progress: 30, requestID: '1', segments });
+      await pending;
+      expect(app.transcriptGrid.addSegments).toHaveBeenCalledTimes(2);
     });
 
     it('handles process errors', async () => {

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>${PRODUCT_NAME}</title>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check>
+        <allowed-os-versions>
+            <os-version min="13.4"/>
+        </allowed-os-versions>
+    </volume-check>
+    <choices-outline>
+        <line choice="default">
+            <line choice="${BUNDLE_ID}.vst3.pkg"/>
+        </line>
+    </choices-outline>
+    <choice id="default"/>
+    <choice id="${BUNDLE_ID}.vst3.pkg" visible="false">
+        <pkg-ref id="${BUNDLE_ID}.vst3.pkg"/>
+    </choice>
+    <pkg-ref id="${BUNDLE_ID}.vst3.pkg" version="${VERSION}" onConclusion="none">${ARTIFACT_NAME}-vst3.pkg</pkg-ref>
+</installer-gui-script>
